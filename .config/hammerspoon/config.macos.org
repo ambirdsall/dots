@@ -1178,7 +1178,7 @@ Width steps snap to the next larger or smaller screen-width ratio, from the foll
 - 95%
 - fill 'er up
 
-Steps wrap around at either end, and the window shifts left if needed to stay on screen. A window touching only the right edge of the screen stays against that edge. Otherwise the left edge stays put. "Touching" allows 2px of slack.
+Steps wrap around at either end, and the window shifts left if needed to stay on screen. A window touching only the right edge of the screen stays against that edge, and a horizontally centered window that isn't touching the left edge stays centered. Otherwise the left edge stays put. "Touching" and "centered" allow 2px of slack.
 
 #+begin_src fennel :tangle windows.fnl
 (local window/left #(: (current) :focusWindowWest))
@@ -1196,11 +1196,14 @@ Steps wrap around at either end, and the window shifts left if needed to stay on
 (fn width-stepper [direction]
   (window-resizer (fn [window screen]
                     (let [right-edge (+ screen.x screen.w)
-                          at-left? (< (math.abs (- window.x screen.x)) 2)
-                          at-right? (< (math.abs (- (+ window.x window.w) right-edge)) 2)]
+                          center (+ screen.x (/ screen.w 2))
+                          near? #(< (math.abs (- $1 $2)) 2)
+                          at-left? (near? window.x screen.x)
+                          at-right? (near? (+ window.x window.w) right-edge)
+                          centered? (near? (+ window.x (/ window.w 2)) center)]
                       (set window.w (* screen.w (next-width-ratio (/ window.w screen.w) direction)))
-                      (set window.x (if (and at-right? (not at-left?))
-                                        (- right-edge window.w)
+                      (set window.x (if (and at-right? (not at-left?)) (- right-edge window.w)
+                                        (and centered? (not at-left?)) (- center (/ window.w 2))
                                         (math.min window.x (- right-edge window.w))))))))
 
 (local window/enlarge (width-stepper 1))
