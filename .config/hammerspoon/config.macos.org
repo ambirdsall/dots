@@ -998,7 +998,8 @@ This is, by some margin, the most important (or at least frequently-used) submen
                             :on-exit window/hide-screen-numbers}))
 #+end_src
 
-Entering the menu labels each monitor with its number and registers that number as a command to move the focused window there. See [[*Monitor numbers][Monitor numbers]].
+Entering the menu labels each monitor with its number and registers that number as a
+command to move the focused window there. See [[*Monitor numbers][Monitor numbers]].
 
 ** Resize by grid
 What grid? This one, by default:
@@ -1178,7 +1179,25 @@ Width steps snap to the next larger or smaller screen-width ratio, from the foll
 - 95%
 - fill 'er up
 
-Steps wrap around at either end, and the window shifts left if needed to stay on screen. A window touching only the right edge of the screen stays against that edge, and a horizontally centered window that isn't touching the left edge stays centered. Otherwise the left edge stays put. "Touching" and "centered" allow 2px of slack.
+Steps wrap around at either end, and the window shifts left if needed to stay on screen.
+Each step resizes without animation so it can read back the width the app actually
+accepted. If the app refuses the target width, e.g. below its minimum width or between
+terminal cell widths, the window is repositioned for the accepted width. A shrink that
+can't make the window any narrower wraps to full width. Each step keeps the window's
+horizontal anchor:
+
+- A window touching only the left or right edge stays against that edge.
+- A horizontally centered window stays centered.
+- Any other window keeps its left edge, shifting left if needed.
+- "Touching" and "centered" allow 2px of slack.
+
+A full-width window touches both edges, so its anchor is ambiguous. When a step widens an
+anchored window to full width, =full-width-record= remembers that window's ID, its resulting
+frame, and its anchor. Narrowing it again uses that anchor only if the same window still
+has that frame. Otherwise, including after a reload or after another window reaches full
+width, a full-width window narrows centered. The record holds one window at a time and
+goes stale on its own: moving or resizing the window by any other means breaks the frame
+match.
 
 #+begin_src fennel :tangle windows.fnl
 (local window/left #(: (current) :focusWindowWest))
@@ -1193,18 +1212,57 @@ Steps wrap around at either end, and the window shifts left if needed to stay on
     (if (> direction 0)
         (or (. beyond 1) (. width-ratios 1))
         (or (. beyond (length beyond)) (. width-ratios (length width-ratios))))))
+(var full-width-record nil)
+
+(fn near? [a b] (< (math.abs (- a b)) 2))
+
+(fn same-frame? [a b]
+  (and (near? a.x b.x) (near? a.y b.y) (near? a.w b.w) (near? a.h b.h)))
+
+(fn width-anchor [win frame screen]
+  "Where FRAME is held horizontally on SCREEN: :left, :right, :center or nil.
+A full-width frame uses full-width-record when it still matches WIN, else :center."
+  (let [at-left? (near? frame.x screen.x)
+        at-right? (near? (+ frame.x frame.w) (+ screen.x screen.w))
+        record full-width-record]
+    (if (and at-left? at-right?)
+        (if (and record (= record.id (win:id)) (same-frame? record.frame frame))
+            record.anchor
+            :center)
+        at-left? :left
+        at-right? :right
+        (near? (+ frame.x (/ frame.w 2)) (+ screen.x (/ screen.w 2))) :center
+        nil)))
+
+(fn anchored-x [anchor x w screen]
+  "Left edge for width W held at ANCHOR on SCREEN. Without an anchor, keep X
+but stay on screen."
+  (let [right-edge (+ screen.x screen.w)]
+    (match anchor
+      :left screen.x
+      :right (- right-edge w)
+      :center (- (+ screen.x (/ screen.w 2)) (/ w 2))
+      _ (math.min x (- right-edge w)))))
+
 (fn width-stepper [direction]
-  (window-resizer (fn [window screen]
-                    (let [right-edge (+ screen.x screen.w)
-                          center (+ screen.x (/ screen.w 2))
-                          near? #(< (math.abs (- $1 $2)) 2)
-                          at-left? (near? window.x screen.x)
-                          at-right? (near? (+ window.x window.w) right-edge)
-                          centered? (near? (+ window.x (/ window.w 2)) center)]
-                      (set window.w (* screen.w (next-width-ratio (/ window.w screen.w) direction)))
-                      (set window.x (if (and at-right? (not at-left?)) (- right-edge window.w)
-                                        (and centered? (not at-left?)) (- center (/ window.w 2))
-                                        (math.min window.x (- right-edge window.w))))))))
+  (fn []
+    (let [win (current)
+          start (win:frame)
+          screen (: (win:screen) :frame)
+          anchor (width-anchor win start screen)
+          resize (fn [w]
+                   (let [frame (win:frame)]
+                     (set frame.w w)
+                     (set frame.x (anchored-x anchor start.x w screen))
+                     (win:setFrame frame 0)
+                     (. (win:frame) :w)))
+          target (* screen.w (next-width-ratio (/ start.w screen.w) direction))
+          accepted (resize target)
+          final (if (and (< direction 0) (>= accepted (- start.w 2))) (resize screen.w)
+                    (near? accepted target) accepted
+                    (resize accepted))]
+      (when (and anchor (near? final screen.w))
+        (set full-width-record {:id (win:id) :frame (win:frame) : anchor})))))
 
 (local window/enlarge (width-stepper 1))
 (local window/shrink (width-stepper -1))
