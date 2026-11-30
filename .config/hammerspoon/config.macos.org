@@ -980,7 +980,7 @@ Closing the main window leaves Wispr Flow running in the menu bar with its statu
 :VISIBILITY: folded
 :END:
 
-This is, by some margin, the most important (or at least frequently-used) submenu I use:
+This is, by some margin, the most frequently-used submenu I use:
 #+begin_src fennel :tangle config.fnl
 (fn enter-windows-menu []
   (window/show-screen-numbers)
@@ -997,7 +997,8 @@ This is, by some margin, the most important (or at least frequently-used) submen
 Entering the menu labels each monitor with its number and registers that number as a
 command to move the focused window there. See [[*Monitor numbers][Monitor numbers]].
 
-** Resize by grid
+** Resizing
+*** by grid
 What grid? This one, by default:
 #+begin_src fennel :tangle windows.fnl
 (hs.grid.setGrid :3x2)
@@ -1719,7 +1720,7 @@ You're fresh and you know it. Let 'em know.
 (alert "hammer: spooned")
 #+end_src
 
-* Appendix: tangle and install
+* Appendix I: tangle and install
 ** tangle
 #+begin_src elisp :results none :tangle no
 (org-babel-tangle-file (buffer-file-name))
