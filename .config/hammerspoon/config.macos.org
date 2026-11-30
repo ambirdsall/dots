@@ -1,9 +1,5 @@
 #+title: Spoon Forge
 
-#+begin_src elisp :results none :tangle no
-(org-babel-tangle-file (buffer-file-name))
-#+end_src
-
 * Bootstrap
 :PROPERTIES:
 :VISIBILITY: folded
@@ -1721,4 +1717,42 @@ You're fresh and you know it. Let 'em know.
 
 #+begin_src fennel :tangle config.fnl
 (alert "hammer: spooned")
+#+end_src
+
+* Appendix: tangle and install
+** tangle
+#+begin_src elisp :results none :tangle no
+(org-babel-tangle-file (buffer-file-name))
+#+end_src
+
+** install
+#+begin_src shell :results none :tangle no :var src=(directory-file-name (file-name-directory (buffer-file-name)))
+target="$HOME/.hammerspoon"
+
+# an empty or wrong $src would make --delete mirror the wrong tree
+if [ ! -f "$src/init.lua" ]; then
+  echo "No init.lua in '$src'; tangle first." >&2
+  exit 1
+fi
+
+# 1. quit the running instance, if any, and wait for it to exit
+if pgrep -xq Hammerspoon; then
+  osascript -e 'quit app "Hammerspoon"'
+  for _ in $(seq 50); do pgrep -xq Hammerspoon || break; sleep 0.1; done
+  if pgrep -xq Hammerspoon; then
+    echo "Hammerspoon did not quit within 5s; not copying." >&2
+    exit 1
+  fi
+fi
+
+# 2. overwrite ~/.hammerspoon; --delete drops files left over from the old config, if any
+mkdir -p "$target"
+rsync -a --delete "$src/" "$target/"
+
+# 3. relaunch (falls back to Launch Services if the hs CLI isn't on $PATH)
+if command -v hs >/dev/null 2>&1; then
+  hs -A -c ''
+else
+  open -b org.hammerspoon.Hammerspoon
+fi
 #+end_src
