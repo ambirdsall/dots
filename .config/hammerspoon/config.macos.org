@@ -1491,6 +1491,40 @@ The helper names the window prefix and makes these binding paths relative to =w=
  : window/choose-anywhere}
 #+end_src
 
+* Copying text
+:PROPERTIES:
+:VISIBILITY: folded
+:END:
+
+=leader c= holds commands that put text on the clipboard. =copy= replaces the clipboard contents and shows what was copied.
+
+#+begin_src fennel :tangle config.fnl
+(spacehammer :c nil "Copy")
+
+(fn copy [text]
+  (hs.pasteboard.setContents text)
+  (alert (.. "Copied " text)))
+#+end_src
+
+** Emoticons
+
+=leader c e= copies an emoticon. The list started from the aliases in =~/.config/zsh/84-unicodes.zsh=. Each hint shows the emoticon beside its name.
+
+=S= copies the shrug with its backslashes and underscores escaped, for text that will be rendered as Markdown.
+
+#+begin_src fennel :tangle config.fnl
+(local emoticons-menu (spacehammer-prefix :ce "Emoticons"))
+
+(each [_ [key name text] (ipairs [[:s "Shrug" "¯\\_(ツ)_/¯"]
+                                  [:S "Shrug (Markdown)" "¯\\\\\\_(ツ)\\_/¯"]
+                                  [:o "Oh well" "¯\\_( ˘͡ ˘̯)_/¯"]
+                                  [:f "Table flip" "(╯°□°）╯︵ ┻━┻"]
+                                  [:m "Muscles" "ᕙ(⇀‸↼‶)ᕗ"]
+                                  [:h "Heyo" "(╭☞'ω')╭☞"]
+                                  [:t "Thanks" "(´▽`ʃƪ)"]])]
+  (emoticons-menu key #(copy text) (.. name "  " text)))
+#+end_src
+
 * Musical chairs
 :PROPERTIES:
 :VISIBILITY: folded
