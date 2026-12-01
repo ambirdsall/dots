@@ -2041,7 +2041,9 @@ And for dessert, this stab at an ollama-backed local inference setup:
         gptel-backend (gptel-make-ollama "Llocal"
                         :host "localhost:11434"
                         :stream t
-                        :models '(<<ollama-models()>>))))
+                        :models '(<<ollama-models()>>)))
+  (map! :map gptel-mode-map
+        "C-c <return>" #'gptel-send))
 #+end_src
 
 Regenerate the list of models with the following shell command:
