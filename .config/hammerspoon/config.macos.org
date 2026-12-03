@@ -13,7 +13,6 @@ Keep these imports first in =config.fnl=. Feature sections below contain the imp
 
 (local {: notify
         : alert
-        : dump
         : log} (require :notifications))
 
 (local {: puppy-paw
@@ -48,6 +47,25 @@ Keep these imports first in =config.fnl=. Feature sections below contain the imp
         : window/jump
         : window/choose
         : window/choose-anywhere} (require :windows))
+#+end_src
+
+** Global =dump=
+=dump= renders a value, including nested tables, as a string. It is a global, without a namespace prefix, so it can be called as =dump(x)= from the Hammerspoon console. Fennel code elsewhere refers to it as =_G.dump=.
+
+#+begin_src fennel :tangle config.fnl
+(fn dump [o]
+  (if (= (type o) :table)
+      (do
+        (var s "{ ")
+        (each [key v (pairs o)]
+          (var k key)
+          (if (~= (type key) :number)
+              (set k (.. "\"" k "\"")))
+          (set s (.. s "[" k "] = " (dump v) ",")))
+        (.. s "} "))
+      (tostring o)))
+
+(set _G.dump dump)
 #+end_src
 
 ** Local configuration and CLI
