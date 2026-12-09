@@ -11,9 +11,9 @@ Keep these imports first in =config.fnl=. Feature sections below contain the imp
 #+begin_src fennel :tangle config.fnl
 ;; -*- mode: fennel; auto-save-default: nil -*-
 
-(local {: notify
-        : alert
-        : log} (require :notifications))
+(local {: n/notify!
+        : n/alert!
+        : n/log!} (require :notifications))
 
 (local {: puppy-paw
         : PUPPY-PAW
@@ -22,31 +22,31 @@ Keep these imports first in =config.fnl=. Feature sections below contain the imp
         : spacehammer
         : spacehammer-prefix} (require :keybindings))
 
-(local {: window/center
-        : window/fullscreen
-        : window/maximize-horizontal
-        : window/maximize-vertical
-        : window/grid
-        : window/left-half
-        : window/right-half
-        : window/top-half
-        : window/bottom-half
-        : window/to-left-edge
-        : window/to-bottom-edge
-        : window/to-top-edge
-        : window/to-right-edge
-        : window/left
-        : window/right
-        : window/up
-        : window/down
-        : window/enlarge
-        : window/shrink
-        : window/show-screen-numbers
-        : window/hide-screen-numbers
-        : window/to-screen
-        : window/jump
-        : window/choose
-        : window/choose-anywhere} (require :windows))
+(local {: w/center
+        : w/fullscreen
+        : w/maximize-horizontal
+        : w/maximize-vertical
+        : w/grid
+        : w/left-half
+        : w/right-half
+        : w/top-half
+        : w/bottom-half
+        : w/to-left-edge
+        : w/to-bottom-edge
+        : w/to-top-edge
+        : w/to-right-edge
+        : w/left
+        : w/right
+        : w/up
+        : w/down
+        : w/enlarge
+        : w/shrink
+        : w/show-screen-numbers!
+        : w/hide-screen-numbers!
+        : w/to-screen
+        : w/jump
+        : w/choose
+        : w/choose-anywhere} (require :windows))
 #+end_src
 
 ** Global =dump=
@@ -242,31 +242,18 @@ require("config")
 :END:
 
 #+begin_src fennel :tangle notifications.fnl
-(fn notify [titleText bodyText]
+(fn n/notify! [titleText bodyText]
   "Send a native growl notification with text"
   (: (hs.notify.new {:title titleText :informativeText bodyText}) :send))
 
-(fn alert [text] (hs.alert.show text))
+(fn n/alert! [text] (hs.alert.show text))
 
 (local logger (hs.logger.new :amb :debug))
-(fn log [message] (logger:i message))
+(fn n/log! [message] (logger:i message))
 
-(fn dump [o]
-  (if (= (type o) :table)
-      (do
-        (var s "{ ")
-        (each [key v (pairs o)]
-          (var k key)
-          (if (~= (type key) :number)
-              (set k (.. "\"" k "\"")))
-          (set s (.. s "[" k "] = " (dump v) ",")))
-        (.. s "} "))
-      (tostring o)))
-
-{: notify
- : alert
- : dump
- : log}
+{: n/notify!
+ : n/alert!
+ : n/log!}
 #+end_src
 
 * Keyboard controls
@@ -294,13 +281,13 @@ The screen is selected when the panel is drawn. This first version does not trac
 #+begin_src fennel :tangle key-hints.fnl
 (var canvas nil)
 
-(fn hide []
+(fn h/hide! []
   (when canvas
     (canvas:delete)
     (set canvas nil)))
 
-(fn show [title entries footer]
-  (hide)
+(fn h/show! [title entries footer]
+  (h/hide!)
   (table.sort entries (fn [a b] (< a.key b.key)))
   (let [screen (: (hs.screen.mainScreen) :frame)
         line-height 24
@@ -355,7 +342,7 @@ The screen is selected when the panel is drawn. This first version does not trac
        :frame {:x 16 :y (- height 28) :w (- width 32) :h 20}})
     (canvas:show)))
 
-{: show : hide}
+{: h/show! : h/hide!}
 #+end_src
 
 ** Modifier binding helpers
@@ -384,7 +371,7 @@ Without a description, the hint displays the key itself.
 The numeric IDs encode Cmd, Alt, Ctrl, and Shift as 1, 2, 4, and 8. This lets the modifier watcher select an exact group without relying on table iteration order.
 
 #+begin_src fennel :tangle keybindings.fnl
-(local hints (require :key-hints))
+(local {: h/show! : h/hide!} (require :key-hints))
 
 (var leader-active false)
 
@@ -402,7 +389,7 @@ The numeric IDs encode Cmd, Alt, Ctrl, and Shift as 1, 2, 4, and 8. This lets th
             :mods [:cmd :alt :ctrl :shift]
             :entries {}}})
 
-(fn bind-modifiers [id key func description]
+(fn k/bind-modifiers [id key func description]
   (let [group (. modifier-groups id)
         binding (hs.hotkey.bind group.mods key func)]
     (when binding
@@ -412,19 +399,19 @@ The numeric IDs encode Cmd, Alt, Ctrl, and Shift as 1, 2, 4, and 8. This lets th
 
 (fn puppy-paw [key func description]
   "Bind Cmd+Alt+KEY, with an optional hint."
-  (bind-modifiers 3 key func description))
+  (k/bind-modifiers 3 key func description))
 
 (fn PUPPY-PAW [key func description]
   "Bind Cmd+Alt+Shift+KEY, with an optional hint."
-  (bind-modifiers 11 key func description))
+  (k/bind-modifiers 11 key func description))
 
 (fn bearclaw [key func description]
   "Bind Cmd+Alt+Ctrl+KEY, with an optional hint."
-  (bind-modifiers 7 key func description))
+  (k/bind-modifiers 7 key func description))
 
 (fn BEARCLAW [key func description]
   "Bind Cmd+Alt+Ctrl+Shift+KEY, with an optional hint."
-  (bind-modifiers 15 key func description))
+  (k/bind-modifiers 15 key func description))
 #+end_src
 
 *** Hints while modifiers are held
@@ -436,30 +423,30 @@ Releasing a modifier hides the panel or switches to the newly held chord. For ex
 Caps Lock does not affect group selection. Fn suppresses modifier hints. The leader menu suppresses modifier hints until it exits.
 
 #+begin_src fennel :tangle keybindings.fnl
-(fn modifier-id [flags]
+(fn k/modifier-id [flags]
   (+ (if flags.cmd 1 0)
      (if flags.alt 2 0)
      (if flags.ctrl 4 0)
      (if flags.shift 8 0)))
 
-(fn refresh-held-hints [flags]
+(fn k/refresh-held-hints! [flags]
   (when (not leader-active)
     (let [group (and (not flags.fn)
-                     (. modifier-groups (modifier-id flags)))]
+                     (. modifier-groups (k/modifier-id flags)))]
       (if group
           (let [entries []]
             (each [_ entry (pairs group.entries)]
               (table.insert entries entry))
             (if (> (# entries) 0)
-                (hints.show group.title entries "Release modifiers to dismiss")
-                (hints.hide)))
-          (hints.hide)))))
+                (h/show! group.title entries "Release modifiers to dismiss")
+                (h/hide!)))
+          (h/hide!)))))
 
 (local modifier-watcher
        (: (hs.eventtap.new
             [hs.eventtap.event.types.flagsChanged]
             (fn [event]
-              (refresh-held-hints (event:getFlags))
+              (k/refresh-held-hints! (event:getFlags))
               false))
           :start))
 #+end_src
@@ -482,7 +469,7 @@ Caps Lock does not affect group selection. Fn suppresses modifier hints. The lea
 
 #+begin_example
 (spacehammer :w nil "Windows")
-(spacehammer :wl window/right "Focus right")
+(spacehammer :wl w/right "Focus right")
 #+end_example
 
 Invoke the second binding with =Cmd+Alt+Ctrl+Space=, then =w l=.
@@ -490,8 +477,8 @@ Invoke the second binding with =Cmd+Alt+Ctrl+Space=, then =w l=.
 Use a vector for named keys and modified keys:
 
 #+begin_example
-(spacehammer [:w :right] window/right "Focus right")
-(spacehammer [:w :C-l] window/right "Focus right")
+(spacehammer [:w :right] w/right "Focus right")
+(spacehammer [:w :C-l] w/right "Focus right")
 #+end_example
 
 A nil function declares a prefix. Prefix declarations are optional, but they give the menu a useful name. Missing prefixes are created automatically.
@@ -502,7 +489,7 @@ A nil function declares a prefix. Prefix declarations are optional, but they giv
 
 #+begin_example
 (local windows-prefix (spacehammer-prefix :w "Windows"))
-(windows-prefix :l window/right "Focus right")
+(windows-prefix :l w/right "Focus right")
 #+end_example
 
 This is equivalent to:
@@ -510,7 +497,7 @@ This is equivalent to:
 #+begin_example
 (spacehammer :w nil "Windows")
 (local windows-prefix (spacehammer-prefix :w))
-(windows-prefix :l window/right "Focus right")
+(windows-prefix :l w/right "Focus right")
 #+end_example
 
 An optional third argument attaches hooks, e.g. for functions that run when the prefix submenu is entered and left:
@@ -545,7 +532,7 @@ Both the prefix and the relative paths accept strings or vectors. The returned h
 
 (local unshifted-keys (collect [base shifted (pairs shifted-labels)] shifted base))
 
-(fn key-chord [key]
+(fn k/key-chord [key]
   "Split an Emacs-style KEY such as \"C-M-h\" into a set of modifiers and a key.
 An uppercase letter or a US-layout shifted character, e.g. +, implies Shift."
   (let [mods {}]
@@ -561,19 +548,19 @@ An uppercase letter or a US-layout shifted character, e.g. +, implies Shift."
       (set base (. unshifted-keys base)))
     (values mods base)))
 
-(fn canonical-key [key]
+(fn k/canonical-key [key]
   "Rewrite KEY's modifiers in C-M-S-s- order, without duplicates."
-  (let [(mods base) (key-chord key)]
+  (let [(mods base) (k/key-chord key)]
     (.. (if mods.ctrl :C- "")
         (if mods.alt :M- "")
         (if mods.shift :S- "")
         (if mods.cmd :s- "")
         base)))
 
-(fn key-label [key]
+(fn k/key-label [key]
   "Display KEY with Mac modifier symbols, folding Shift into the base key
 when it has a shifted character on a US layout, e.g. S-= as +."
-  (let [(mods base) (key-chord key)
+  (let [(mods base) (k/key-chord key)
         shifted (and mods.shift (. shifted-labels base))]
     (.. (if mods.ctrl :⌃ "")
         (if mods.alt :⌥ "")
@@ -581,49 +568,49 @@ when it has a shifted character on a US layout, e.g. S-= as +."
         (if mods.cmd :⌘ "")
         (or shifted base))))
 
-(fn current-menu []
+(fn k/current-menu []
   (. menu-stack (# menu-stack)))
 
-(fn draw-leader []
+(fn k/draw-leader! []
   (let [entries []
         route []]
     (each [_ node (ipairs menu-stack)]
       (table.insert route node.label))
-    (each [key node (pairs (. (current-menu) :children))]
+    (each [key node (pairs (. (k/current-menu) :children))]
       (table.insert entries
-                    {:key (key-label key)
+                    {:key (k/key-label key)
                      :label (.. node.label
                                 (if node.action "" " ›"))}))
-    (hints.show (table.concat route " / ")
+    (h/show! (table.concat route " / ")
                 entries
                 (.. "Esc: close   Delete: back   Ctrl+Space: "
                     (if persistent
                         "one-shot (now persistent)"
                         "persistent (now one-shot)")))))
 
-(fn run-hooks [node hook]
+(fn k/run-hooks! [node hook]
   (each [_ func (ipairs (or (?. node :-hooks hook) []))]
     (func)))
 
-(fn enter-menu [node]
+(fn k/enter-menu! [node]
   (table.insert menu-stack node)
-  (run-hooks node :on-enter))
+  (k/run-hooks! node :on-enter))
 
-(fn leave-menu []
-  (run-hooks (table.remove menu-stack) :on-exit))
+(fn k/leave-menu! []
+  (k/run-hooks! (table.remove menu-stack) :on-exit))
 
 (tset hammer :entered
       (fn []
         (set leader-active true)
         (set menu-stack [menu-root])
-        (draw-leader)))
+        (k/draw-leader!)))
 
 (tset hammer :exited
       (fn []
         (set leader-active false)
         (while (> (# menu-stack) 1)
-          (leave-menu))
-        (refresh-held-hints (hs.eventtap.checkKeyboardModifiers))))
+          (k/leave-menu!))
+        (k/refresh-held-hints! (hs.eventtap.checkKeyboardModifiers))))
 
 (hammer:bind [] :escape nil #(hammer:exit))
 
@@ -631,24 +618,24 @@ when it has a shifted character on a US layout, e.g. S-= as +."
              (fn []
                (if (> (# menu-stack) 1)
                    (do
-                     (leave-menu)
-                     (draw-leader))
+                     (k/leave-menu!)
+                     (k/draw-leader!))
                    (hammer:exit))))
 
 (hammer:bind [:ctrl] :space nil
              (fn []
                (set persistent (not persistent))
-               (draw-leader)))
+               (k/draw-leader!)))
 
-(fn toggle-leader [mode-persistent]
+(fn k/toggle-leader [mode-persistent]
   (if leader-active
       (hammer:exit)
       (do
         (set persistent mode-persistent)
         (hammer:enter))))
 
-(puppy-paw :space #(toggle-leader false) "Leader menu (one-shot)")
-(bearclaw :space #(toggle-leader true) "Leader menu (persistent)")
+(puppy-paw :space #(k/toggle-leader false) "Leader menu (one-shot)")
+(bearclaw :space #(k/toggle-leader true) "Leader menu (persistent)")
 #+end_src
 
 *** Paths and registration
@@ -664,16 +651,16 @@ This first version is not a general keyboard event filter:
 - =C-space= is reserved for the persistence toggle.
 
 #+begin_src fennel :tangle keybindings.fnl
-(fn path-keys [path]
+(fn k/path-keys [path]
   (let [keys []]
     (match (type path)
       :string
       (each [key (string.gmatch path ".")]
-        (table.insert keys (canonical-key key)))
+        (table.insert keys (k/canonical-key key)))
 
       :table
       (each [_ key (ipairs path)]
-        (table.insert keys (canonical-key key)))
+        (table.insert keys (k/canonical-key key)))
 
       _
       (error "A leader path must be a string or a vector."))
@@ -688,8 +675,8 @@ This first version is not a general keyboard event filter:
               "Escape, Delete and C-space are reserved for menu navigation."))
     keys))
 
-(fn dispatch-menu-key [key]
-  (let [node (. (current-menu) :children key)]
+(fn k/dispatch-menu-key! [key]
+  (let [node (. (k/current-menu) :children key)]
     (when node
       (if node.action
           (do
@@ -697,20 +684,20 @@ This first version is not a general keyboard event filter:
               (hammer:exit))
             (node.action))
           (do
-            (enter-menu node)
-            (draw-leader))))))
+            (k/enter-menu! node)
+            (k/draw-leader!))))))
 
-(fn bind-menu-key [key]
+(fn k/bind-menu-key! [key]
   (when (not (. bound-menu-keys key))
-    (let [(mods base) (key-chord key)]
-      (hammer:bind (icollect [mod (pairs mods)] mod) base nil #(dispatch-menu-key key)))
+    (let [(mods base) (k/key-chord key)]
+      (hammer:bind (icollect [mod (pairs mods)] mod) base nil #(k/dispatch-menu-key! key)))
     (tset bound-menu-keys key true)))
 
 (fn spacehammer [path action description]
   "Bind a leader path, or name a prefix when ACTION is nil."
   (assert (or (= action nil) (= (type action) :function))
           "A leader action must be a function or nil.")
-  (let [keys (path-keys path)]
+  (let [keys (k/path-keys path)]
     (var node menu-root)
     (each [_ key (ipairs keys)]
       (assert (not node.action)
@@ -728,9 +715,9 @@ This first version is not a general keyboard event filter:
     (when description
       (tset node :label description))
     (each [_ key (ipairs keys)]
-      (bind-menu-key key))
+      (k/bind-menu-key! key))
     (when leader-active
-      (draw-leader))
+      (k/draw-leader!))
     node))
 #+end_src
 
@@ -767,7 +754,7 @@ The helper copies the prefix keys when it is created. Each call builds a fresh c
 and attach HOOKS of the form {:on-enter f :on-exit g} to it."
   (assert (or (= description nil) (= (type description) :string))
           "A prefix description must be a string or nil.")
-  (let [base (path-keys prefix)]
+  (let [base (k/path-keys prefix)]
     (when (~= description nil)
       (spacehammer base nil description))
     (each [hook func (pairs (or hooks {}))]
@@ -776,7 +763,7 @@ and attach HOOKS of the form {:on-enter f :on-exit g} to it."
       (let [keys []]
         (each [_ key (ipairs base)]
           (table.insert keys key))
-        (each [_ key (ipairs (path-keys path))]
+        (each [_ key (ipairs (k/path-keys path))]
           (table.insert keys key))
         (spacehammer keys action description)))))
 #+end_src
@@ -786,14 +773,14 @@ A relative helper can also declare nested prefixes:
 #+begin_example
 (local windows-prefix (spacehammer-prefix :w "Windows"))
 (windows-prefix :p nil "Placement")
-(windows-prefix :pl window/right-half "Right half")
+(windows-prefix :pl w/right-half "Right half")
 #+end_example
 
 For a separate helper at the nested prefix, supply its full path:
 
 #+begin_example
 (local placement-prefix (spacehammer-prefix :wp "Placement"))
-(placement-prefix :l window/right-half "Right half")
+(placement-prefix :l w/right-half "Right half")
 #+end_example
 
 *** TODO Unbound keys should dismiss the menu
@@ -840,29 +827,29 @@ TODO make some kind of Fennel REPL.
 :END:
 
 #+begin_src fennel :tangle config.fnl
-(local apps-menu (spacehammer-prefix :a "Apps"))
-(fn app [app-name] (hs.application.launchOrFocus app-name))
+(local a/menu (spacehammer-prefix :a "Apps"))
+(fn a/launch! [app-name] (hs.application.launchOrFocus app-name))
 #+end_src
 
 ** Browsers
 n.b. Shift is required for Chrome so that =(bearclaw :c)= can center a window.
 
 #+begin_src fennel :tangle config.fnl
-(BEARCLAW :c #(app "Google Chrome") "Chrome")
-(apps-menu :c #(app "Google Chrome") "Chrome")
+(BEARCLAW :c #(a/launch! "Google Chrome") "Chrome")
+(a/menu :c #(a/launch! "Google Chrome") "Chrome")
 #+end_src
 
 #+begin_src fennel :tangle (or "no" "config.fnl")
-(bearclaw :c #(app "Google Chrome"))
+(bearclaw :c #(a/launch! "Google Chrome"))
 (BEARCLAW :c #(let [cypress (hs.application.get :Cypress)]
                 (if cypress (: cypress :setFrontmost)
-                    (alert "Bruh. How do I focus cypress if you aren't running it."))))
+                    (n/alert! "Bruh. How do I focus cypress if you aren't running it."))))
 #+end_src
 
 ** Slack
 #+begin_src fennel :tangle config.fnl
-(bearclaw :s #(app :Slack) "Slack")
-(apps-menu :s #(app :Slack) "Slack")
+(bearclaw :s #(a/launch! :Slack) "Slack")
+(a/menu :s #(a/launch! :Slack) "Slack")
 #+end_src
 
 ** Emacsen
@@ -870,36 +857,36 @@ Because the directory Emacs was launched from matters, do not use
 =(hs.application.launchOrFocus "Emacs")=.
 
 #+begin_src fennel :tangle config.fnl
-(fn goto-emacs []
+(fn a/goto-emacs []
   (let [emacs (hs.application.get :Emacs)
         emacs-ng (hs.application.get :emacs)]
     (if emacs (: emacs :setFrontmost)
         emacs-ng (: emacs-ng :setFrontmost)
-        (alert "Bruh. How do I focus an emacs GUI if you aren't running one."))))
+        (n/alert! "Bruh. How do I focus an emacs GUI if you aren't running one."))))
 
-(bearclaw :e goto-emacs "Emacs")
-(apps-menu :e goto-emacs "Emacs")
+(bearclaw :e a/goto-emacs "Emacs")
+(a/menu :e a/goto-emacs "Emacs")
 #+end_src
 
 ** Messages
 #+begin_src fennel :tangle config.fnl
-(BEARCLAW :m #(app :Messages) "Messages")
-(apps-menu :m #(app :Messages) "Messages")
+(BEARCLAW :m #(a/launch! :Messages) "Messages")
+(a/menu :m #(a/launch! :Messages) "Messages")
 #+end_src
 
 ** Terminal
 
 #+begin_src fennel :tangle config.fnl
-(local goto-terminal-window #(app :Ghostty))
+(local a/goto-terminal #(a/launch! :Ghostty))
 
-(spacehammer [:return] goto-terminal-window "Terminal")
-(apps-menu :t goto-terminal-window "Terminal")
+(spacehammer [:return] a/goto-terminal "Terminal")
+(a/menu :t a/goto-terminal "Terminal")
 #+end_src
 
 *** TODO Fullscreen toggle utility (half-done spike on universal dropdown terminal)
 
 #+begin_src fennel :tangle (or "no" "config.fnl")
-(fn in-current-space [window]
+(fn a/in-current-space? [window]
   (let [focused-space (hs.spaces.focusedSpace)
         window-spaces (hs.spaces.windowSpaces window)]
     (when (and focused-space window-spaces)
@@ -907,11 +894,11 @@ Because the directory Emacs was launched from matters, do not use
         (when (= space focused-space) (lua "return true"))))
     false))
 
-(fn make-dropdown-toggle [app-name new-window-menu-path]
+(fn a/dropdown-toggle [app-name new-window-menu-path]
   (fn []
     (var app (hs.application.get app-name))
     (if app (if (not (app:mainWindow)) (app:selectMenuItem new-window-menu-path)
-                (not (in-current-space (app:mainWindow))) (do (hs.spaces.moveWindowToSpace (app:mainWindow) (hs.spaces.focusedSpace))
+                (not (a/in-current-space? (app:mainWindow))) (do (hs.spaces.moveWindowToSpace (app:mainWindow) (hs.spaces.focusedSpace))
                                                               (app:setFrontmost))
                 (app:isFrontmost) (app:hide)
                 (app:activate))
@@ -923,28 +910,28 @@ Because the directory Emacs was launched from matters, do not use
 
 ** Zoom
 #+begin_src fennel :tangle config.fnl
-(puppy-paw :z #(app :zoom.us) "Zoom")
-(apps-menu :z #(app :zoom.us) "Zoom")
+(puppy-paw :z #(a/launch! :zoom.us) "Zoom")
+(a/menu :z #(a/launch! :zoom.us) "Zoom")
 #+end_src
 
 ** media
 #+begin_src fennel :tangle config.fnl
-(apps-menu :S #(app :Spotify))
+(a/menu :S #(a/launch! :Spotify))
 #+end_src
 
 ** Background apps
-=toggle-bundle-in-bg= quits a running app, or launches it without leaving its window in front. Some apps activate themselves and open a window even when launched with =open -g -j=, so the function closes the app's standard windows once they appear and refocuses the previously focused window. Expect a brief flash. Non-standard windows, such as floating status panels, stay open.
+=a/toggle-bundle-in-bg!= quits a running app, or launches it without leaving its window in front. Some apps activate themselves and open a window even when launched with =open -g -j=, so the function closes the app's standard windows once they appear and refocuses the previously focused window. Expect a brief flash. Non-standard windows, such as floating status panels, stay open.
 
 Apps are launched by bundle ID because =open -a NAME= can exit 0 without launching anything, while =open -b= works.
 
 #+begin_src fennel :tangle config.fnl
 (var bg-launch-waiter nil)
 
-(fn standard-windows [bundle-id]
+(fn a/standard-windows [bundle-id]
   (let [app (hs.application.get bundle-id)]
     (if app (hs.fnutils.filter (app:allWindows) #($:isStandard)) [])))
 
-(fn toggle-bundle-in-bg [bundle-id]
+(fn a/toggle-bundle-in-bg! [bundle-id]
   "Quit the app with BUNDLE-ID if it is running. Otherwise launch it, close
 the standard windows it opens within 10 seconds, and refocus the previous window."
   (let [running (hs.application.get bundle-id)]
@@ -956,26 +943,26 @@ the standard windows it opens within 10 seconds, and refocus the previous window
           (set bg-launch-waiter
                (hs.timer.waitUntil
                  #(or (> (hs.timer.secondsSinceEpoch) deadline)
-                      (> (# (standard-windows bundle-id)) 0))
+                      (> (# (a/standard-windows bundle-id)) 0))
                  (fn []
-                   (each [_ win (ipairs (standard-windows bundle-id))]
+                   (each [_ win (ipairs (a/standard-windows bundle-id))]
                      (win:close))
                    (when previous (previous:focus)))
                  0.05))))))
 #+end_src
 
-The =toggle-app-in-bg= macro takes an app name and expands to a toggle command. The command reads the bundle ID from =/Applications/NAME.app= once, when the config loads. The lookup cannot run at compile time because Fennel's macro sandbox hides =hs= and =io=. A missing app shows an alert at load, and its command does nothing.
+The =a/toggle-in-bg= macro takes an app name and expands to a toggle command. The command reads the bundle ID from =/Applications/NAME.app= once, when the config loads. The lookup cannot run at compile time because Fennel's macro sandbox hides =hs= and =io=. A missing app shows an alert at load, and its command does nothing.
 
 #+begin_src fennel :tangle config.fnl
-(fn app-bundle-id [app-name]
+(fn a/bundle-id [app-name]
   "Bundle ID of /Applications/APP-NAME.app, or nil after an alert."
   (let [info (hs.application.infoForBundlePath (.. "/Applications/" app-name ".app"))]
     (or (?. info :CFBundleIdentifier)
-        (do (alert (.. "No bundle ID for " app-name)) nil))))
+        (do (n/alert! (.. "No bundle ID for " app-name)) nil))))
 
-(macro toggle-app-in-bg [app-name]
-  `(let [bundle-id# (app-bundle-id ,app-name)]
-     #(when bundle-id# (toggle-bundle-in-bg bundle-id#))))
+(macro a/toggle-in-bg [app-name]
+  `(let [bundle-id# (a/bundle-id ,app-name)]
+     #(when bundle-id# (a/toggle-bundle-in-bg! bundle-id#))))
 #+end_src
 
 *** TODO Make window closing opt-in
@@ -984,13 +971,13 @@ Add an optional argument to choose between two launch modes:
 - A plain =open -g -j -b= launch, without the window waiter. This should be the default if most apps respect =-g=.
 - The current launch, which closes the app's standard windows and refocuses the previous window. Wispr Flow needs this mode.
 
-For example, =(toggle-app-in-bg "Wispr Flow" {:close-windows? true})= would pass the option through to =toggle-bundle-in-bg=, which would skip the =bg-launch-waiter= when the option is unset. Test the plain launch on a few apps before making it the default.
+For example, =(a/toggle-in-bg "Wispr Flow" {:close-windows? true})= would pass the option through to =a/toggle-bundle-in-bg!=, which would skip the =bg-launch-waiter= when the option is unset. Test the plain launch on a few apps before making it the default.
 
 *** Wispr Flow
 Closing the main window leaves Wispr Flow running in the menu bar with its status pill.
 
 #+begin_src fennel :tangle config.fnl
-(apps-menu :w (toggle-app-in-bg "Wispr Flow") "Wispr Flow (toggle)")
+(a/menu :w (a/toggle-in-bg "Wispr Flow") "Wispr Flow (toggle)")
 #+end_src
 
 * Window management
@@ -1000,16 +987,16 @@ Closing the main window leaves Wispr Flow running in the menu bar with its statu
 
 This is, by some margin, the most frequently-used submenu I use:
 #+begin_src fennel :tangle config.fnl
-(fn enter-windows-menu []
-  (window/show-screen-numbers)
+(fn w/enter-menu []
+  (w/show-screen-numbers!)
   (each [i (ipairs (hs.screen.allScreens))]
     (when (<= i 9)
-      (spacehammer [:w (tostring i)] #(window/to-screen i) (.. "Monitor " i)))))
+      (spacehammer [:w (tostring i)] #(w/to-screen i) (.. "Monitor " i)))))
 
-(local windows-menu
+(local w/menu
        (spacehammer-prefix :w "Windows"
-                           {:on-enter enter-windows-menu
-                            :on-exit window/hide-screen-numbers}))
+                           {:on-enter w/enter-menu
+                            :on-exit w/hide-screen-numbers!}))
 #+end_src
 
 Entering the menu labels each monitor with its number and registers that number as a
@@ -1042,7 +1029,7 @@ monitor: it shows a =:3x2= grid on landscape monitors, =:2x3= for portrait ones.
 functions.
 
 #+begin_src fennel :tangle windows.fnl
-(fn window/grid []
+(fn w/grid []
   (let [screen (hs.screen.mainScreen)
         frame (screen:frame)]
     (hs.grid.setGrid (if (> frame.w frame.h) :3x2 :2x3) screen)
@@ -1050,26 +1037,35 @@ functions.
 #+end_src
 
 #+begin_src fennel :tangle config.fnl
-(bearclaw :g window/grid "Show window grid")
-(windows-menu :g window/grid "Resize by grid")
+(bearclaw :g w/grid "Show window grid")
+(w/menu :g w/grid "Resize by grid")
 #+end_src
 
 #+begin_src fennel :tangle config.fnl
-(puppy-paw "." window/enlarge "Widen current window")
-(puppy-paw "," window/shrink "Narrow current window")
-(bearclaw "." window/enlarge "Widen current window")
-(bearclaw "," window/shrink "Narrow current window")
+(puppy-paw "." w/enlarge "Widen current window")
+(puppy-paw "," w/shrink "Narrow current window")
+(bearclaw "." w/enlarge "Widen current window")
+(bearclaw "," w/shrink "Narrow current window")
 #+end_src
+
+*** TODO move "...and width resizing here"
+
+*** TODO add dedicated directional resizing submenu at =:r=
+
+**** (arrows || hjkl) to enlarge
+Enlarging in the specified direction, or its opposite if the window abuts that screen edge but not the other. Beyond the relevant screen's relevant dimension, window size "overflow" is (or should be) allowed; the sole caveat, if it even qualifies as such, is that between smaller than the screen size and larger, the window must stop at a point that exactly fills it.
+
+**** shift + (arrows || hjkl) to shrink
 
 ** Shared window helpers
 
 #+begin_src fennel :tangle windows.fnl
-(fn current []
+(fn w/current []
   "Returns the frontmost window. current being 'Current window' should be clear from the
   filename, eh?"
   (hs.window.frontmostWindow))
 
-(fn window-resizer [dimension-setter]
+(fn w/resizer [dimension-setter]
   "Returns a function which will resize the focused window based on the
 `dimension-setter` function you pass in. It is
 called with two arguments: the focused window's frame, used to set the
@@ -1082,7 +1078,7 @@ w :: bottom-right corner -> left edge of screen
 h :: bottom-right corner -> top of screen
 "
   (fn []
-    (let [win (current)
+    (let [win (w/current)
           window (win:frame)
           windscreen (win:screen)
           screen (windscreen:frame)]
@@ -1094,63 +1090,63 @@ h :: bottom-right corner -> top of screen
 ** Centering
 
 #+begin_src fennel :tangle windows.fnl
-(fn window/center [] (: (current) :centerOnScreen))
+(fn w/center [] (: (w/current) :centerOnScreen))
 #+end_src
 
 #+begin_src fennel :tangle config.fnl
-(bearclaw :c window/center "Center window")
+(bearclaw :c w/center "Center window")
 #+end_src
 
 ** Maximizing
 
 #+begin_src fennel :tangle windows.fnl
-(fn window/fullscreen [] (: (current) :maximize))
+(fn w/fullscreen [] (: (w/current) :maximize))
 #+end_src
 
 Maximizing along one axis leaves the other axis's position and size unchanged.
 
 #+begin_src fennel :tangle windows.fnl
-(local window/maximize-horizontal
-       (window-resizer (fn [window screen]
+(local w/maximize-horizontal
+       (w/resizer (fn [window screen]
                          (set window.x screen.x)
                          (set window.w screen.w))))
 
-(local window/maximize-vertical
-       (window-resizer (fn [window screen]
+(local w/maximize-vertical
+       (w/resizer (fn [window screen]
                          (set window.y screen.y)
                          (set window.h screen.h))))
 #+end_src
 
 #+begin_src fennel :tangle config.fnl
-(bearclaw :m window/fullscreen "Maximize window")
+(bearclaw :m w/fullscreen "Maximize window")
 #+end_src
 
 ** Half-screen placement
 
 #+begin_src fennel :tangle windows.fnl
-(local window/left-half
-       (window-resizer (fn [window screen]
+(local w/left-half
+       (w/resizer (fn [window screen]
                          (set window.x screen.x)
                          (set window.y screen.y)
                          (set window.w (/ screen.w 2))
                          (set window.h screen.h))))
 
-(local window/bottom-half
-       (window-resizer (fn [window screen]
+(local w/bottom-half
+       (w/resizer (fn [window screen]
                          (set window.x screen.x)
                          (set window.y (+ screen.y (/ screen.h 2)))
                          (set window.w screen.w)
                          (set window.h (/ screen.h 2)))))
 
-(local window/top-half
-       (window-resizer (fn [window screen]
+(local w/top-half
+       (w/resizer (fn [window screen]
                          (set window.x screen.x)
                          (set window.y screen.y)
                          (set window.w screen.w)
                          (set window.h (/ screen.h 2)))))
 
-(local window/right-half
-       (window-resizer (fn [window screen]
+(local w/right-half
+       (w/resizer (fn [window screen]
                          (set window.x (+ screen.x (/ screen.w 2)))
                          (set window.y screen.y)
                          (set window.w (/ screen.w 2))
@@ -1160,28 +1156,28 @@ Maximizing along one axis leaves the other axis's position and size unchanged.
 Moving to an edge keeps the window's size and its position along the other axis.
 
 #+begin_src fennel :tangle windows.fnl
-(local window/to-left-edge
-       (window-resizer (fn [window screen]
+(local w/to-left-edge
+       (w/resizer (fn [window screen]
                          (set window.x screen.x))))
 
-(local window/to-bottom-edge
-       (window-resizer (fn [window screen]
+(local w/to-bottom-edge
+       (w/resizer (fn [window screen]
                          (set window.y (+ screen.y (- screen.h window.h))))))
 
-(local window/to-top-edge
-       (window-resizer (fn [window screen]
+(local w/to-top-edge
+       (w/resizer (fn [window screen]
                          (set window.y screen.y))))
 
-(local window/to-right-edge
-       (window-resizer (fn [window screen]
+(local w/to-right-edge
+       (w/resizer (fn [window screen]
                          (set window.x (+ screen.x (- screen.w window.w))))))
 #+end_src
 
 #+begin_src fennel :tangle config.fnl
-(bearclaw :h window/left-half "Place in left half")
-(bearclaw :j window/bottom-half "Place in bottom half")
-(bearclaw :k window/top-half "Place in top half")
-(bearclaw :l window/right-half "Place in right half")
+(bearclaw :h w/left-half "Place in left half")
+(bearclaw :j w/bottom-half "Place in bottom half")
+(bearclaw :k w/top-half "Place in top half")
+(bearclaw :l w/right-half "Place in right half")
 #+end_src
 
 ** Directional focus and width resizing
@@ -1215,12 +1211,12 @@ goes stale on its own: moving or resizing the window by any other means breaks t
 match.
 
 #+begin_src fennel :tangle windows.fnl
-(local window/left #(: (current) :focusWindowWest))
-(local window/right #(: (current) :focusWindowEast))
-(local window/up #(: (current) :focusWindowNorth))
-(local window/down #(: (current) :focusWindowSouth))
+(local w/left #(: (w/current) :focusWindowWest))
+(local w/right #(: (w/current) :focusWindowEast))
+(local w/up #(: (w/current) :focusWindowNorth))
+(local w/down #(: (w/current) :focusWindowSouth))
 (local width-ratios [0.25 0.38195 0.5 0.61804 0.75 0.95 1])
-(fn next-width-ratio [ratio direction]
+(fn w/next-width-ratio [ratio direction]
   "The nearest of width-ratios beyond RATIO in DIRECTION (1 or -1), wrapping around at the ends."
   (let [beyond (icollect [_ r (ipairs width-ratios)]
                  (when (> (* direction (- r ratio)) 0.01) r))]
@@ -1229,27 +1225,27 @@ match.
         (or (. beyond (length beyond)) (. width-ratios (length width-ratios))))))
 (var full-width-record nil)
 
-(fn near? [a b] (< (math.abs (- a b)) 2))
+(fn w/near? [a b] (< (math.abs (- a b)) 2))
 
-(fn same-frame? [a b]
-  (and (near? a.x b.x) (near? a.y b.y) (near? a.w b.w) (near? a.h b.h)))
+(fn w/same-frame? [a b]
+  (and (w/near? a.x b.x) (w/near? a.y b.y) (w/near? a.w b.w) (w/near? a.h b.h)))
 
-(fn width-anchor [win frame screen]
+(fn w/width-anchor [win frame screen]
   "Where FRAME is held horizontally on SCREEN: :left, :right, :center or nil.
 A full-width frame uses full-width-record when it still matches WIN, else :center."
-  (let [at-left? (near? frame.x screen.x)
-        at-right? (near? (+ frame.x frame.w) (+ screen.x screen.w))
+  (let [at-left? (w/near? frame.x screen.x)
+        at-right? (w/near? (+ frame.x frame.w) (+ screen.x screen.w))
         record full-width-record]
     (if (and at-left? at-right?)
-        (if (and record (= record.id (win:id)) (same-frame? record.frame frame))
+        (if (and record (= record.id (win:id)) (w/same-frame? record.frame frame))
             record.anchor
             :center)
         at-left? :left
         at-right? :right
-        (near? (+ frame.x (/ frame.w 2)) (+ screen.x (/ screen.w 2))) :center
+        (w/near? (+ frame.x (/ frame.w 2)) (+ screen.x (/ screen.w 2))) :center
         nil)))
 
-(fn anchored-x [anchor x w screen]
+(fn w/anchored-x [anchor x w screen]
   "Left edge for width W held at ANCHOR on SCREEN. Without an anchor, keep X
 but stay on screen."
   (let [right-edge (+ screen.x screen.w)]
@@ -1259,46 +1255,46 @@ but stay on screen."
       :center (- (+ screen.x (/ screen.w 2)) (/ w 2))
       _ (math.min x (- right-edge w)))))
 
-(fn width-stepper [direction]
+(fn w/width-stepper [direction]
   (fn []
-    (let [win (current)
+    (let [win (w/current)
           start (win:frame)
           screen (: (win:screen) :frame)
-          anchor (width-anchor win start screen)
+          anchor (w/width-anchor win start screen)
           resize (fn [w]
                    (let [frame (win:frame)]
                      (set frame.w w)
-                     (set frame.x (anchored-x anchor start.x w screen))
+                     (set frame.x (w/anchored-x anchor start.x w screen))
                      (win:setFrame frame 0)
                      (. (win:frame) :w)))
-          target (* screen.w (next-width-ratio (/ start.w screen.w) direction))
+          target (* screen.w (w/next-width-ratio (/ start.w screen.w) direction))
           accepted (resize target)
           final (if (and (< direction 0) (>= accepted (- start.w 2))) (resize screen.w)
-                    (near? accepted target) accepted
+                    (w/near? accepted target) accepted
                     (resize accepted))]
-      (when (and anchor (near? final screen.w))
+      (when (and anchor (w/near? final screen.w))
         (set full-width-record {:id (win:id) :frame (win:frame) : anchor})))))
 
-(local window/enlarge (width-stepper 1))
-(local window/shrink (width-stepper -1))
+(local w/enlarge (w/width-stepper 1))
+(local w/shrink (w/width-stepper -1))
 #+end_src
 
 #+begin_src fennel :tangle config.fnl
-(puppy-paw :h window/left "Focus left")
-(puppy-paw :left window/left "Focus left")
-(puppy-paw :j window/down "Focus down")
-(puppy-paw :down window/down "Focus down")
-(puppy-paw :k window/up "Focus up")
-(puppy-paw :up window/up "Focus up")
-(puppy-paw :l window/right "Focus right")
-(puppy-paw :right window/right "Focus right")
+(puppy-paw :h w/left "Focus left")
+(puppy-paw :left w/left "Focus left")
+(puppy-paw :j w/down "Focus down")
+(puppy-paw :down w/down "Focus down")
+(puppy-paw :k w/up "Focus up")
+(puppy-paw :up w/up "Focus up")
+(puppy-paw :l w/right "Focus right")
+(puppy-paw :right w/right "Focus right")
 #+end_src
 
 #+begin_src fennel :tangle (or "no" "config.fnl")
-(bearclaw :h window/left)
-(bearclaw :j window/down)
-(puppy-paw :k window/up)
-(puppy-paw :l window/right)
+(bearclaw :h w/left)
+(bearclaw :j w/down)
+(puppy-paw :k w/up)
+(puppy-paw :l w/right)
 #+end_src
 
 ** Arrow-key edge bindings
@@ -1308,20 +1304,20 @@ but stay on screen."
 These remain after the directional focus bindings to preserve =config.fnl= order.
 
 #+begin_src fennel :tangle config.fnl
-(bearclaw :left window/to-left-edge "Move to left edge")
-(bearclaw :down window/to-bottom-edge "Move to bottom edge")
-(bearclaw :up window/to-top-edge "Move to top edge")
-(bearclaw :right window/to-right-edge "Move to right edge")
+(bearclaw :left w/to-left-edge "Move to left edge")
+(bearclaw :down w/to-bottom-edge "Move to bottom edge")
+(bearclaw :up w/to-top-edge "Move to top edge")
+(bearclaw :right w/to-right-edge "Move to right edge")
 
-(PUPPY-PAW :left window/to-left-edge "Move to left edge")
-(PUPPY-PAW :down window/to-bottom-edge "Move to bottom edge")
-(PUPPY-PAW :up window/to-top-edge "Move to top edge")
-(PUPPY-PAW :right window/to-right-edge "Move to right edge")
+(PUPPY-PAW :left w/to-left-edge "Move to left edge")
+(PUPPY-PAW :down w/to-bottom-edge "Move to bottom edge")
+(PUPPY-PAW :up w/to-top-edge "Move to top edge")
+(PUPPY-PAW :right w/to-right-edge "Move to right edge")
 #+end_src
 
 ** Window jumping
 
-=window/jump= shows a hint letter on each visible window, with its title. The default hint style keeps hints to one letter for up to 26 windows. In the =vimperator= style, an app with one window gets a two-letter hint but is selected after the first letter.
+=w/jump= shows a hint letter on each visible window, with its title. The default hint style keeps hints to one letter for up to 26 windows. In the =vimperator= style, an app with one window gets a two-letter hint but is selected after the first letter.
 
 #+begin_src fennel :tangle windows.fnl
 (set hs.hints.style :default)
@@ -1329,27 +1325,27 @@ These remain after the directional focus bindings to preserve =config.fnl= order
 (set hs.hints.titleMaxSize 40)
 (set hs.hints.fontSize 20)
 
-(fn jumpable-windows []
+(fn w/jumpable []
   (hs.fnutils.filter (hs.window.orderedWindows)
                      #(and ($:isStandard) ($:isVisible))))
 
-(fn window/jump []
-  (hs.hints.windowHints (jumpable-windows)))
+(fn w/jump []
+  (hs.hints.windowHints (w/jumpable)))
 #+end_src
 
-=window/choose= lists windows in a chooser, most recently used first. The query is split on spaces, and each word must match the title or app name with its letters in order, e.g. =ff gh= matches a Firefox window titled "GitHub".
+=w/choose= lists windows in a chooser, most recently used first. The query is split on spaces, and each word must match the title or app name with its letters in order, e.g. =ff gh= matches a Firefox window titled "GitHub".
 
 #+begin_src fennel :tangle windows.fnl
 (var window-choices [])
 (var chooser-windows {})
 
-(fn fuzzy-pattern [word]
+(fn w/fuzzy-pattern [word]
   (pick-values 1 (word:gsub "." #(.. (if (string.match $ "%w") $ (.. "%" $)) ".-"))))
 
-(fn fuzzy-match? [query text]
+(fn w/fuzzy-match? [query text]
   (let [text (text:lower)]
     (accumulate [matched true word (string.gmatch (query:lower) "%S+")]
-      (and matched (not= nil (string.find text (fuzzy-pattern word)))))))
+      (and matched (not= nil (string.find text (w/fuzzy-pattern word)))))))
 
 (local window-chooser
        (hs.chooser.new (fn [choice]
@@ -1360,10 +1356,10 @@ These remain after the directional focus bindings to preserve =config.fnl= order
  (fn [query]
    (window-chooser:choices
     (icollect [_ choice (ipairs window-choices)]
-      (when (fuzzy-match? query (.. choice.text " " choice.subText))
+      (when (w/fuzzy-match? query (.. choice.text " " choice.subText))
         choice)))))
 
-(fn show-window-chooser [windows]
+(fn w/show-chooser! [windows]
   (set chooser-windows {})
   (set window-choices
        (icollect [_ win (ipairs windows)]
@@ -1377,17 +1373,17 @@ These remain after the directional focus bindings to preserve =config.fnl= order
   (window-chooser:choices window-choices)
   (window-chooser:show))
 
-(fn window/choose []
-  (show-window-chooser (jumpable-windows)))
+(fn w/choose []
+  (w/show-chooser! (w/jumpable)))
 #+end_src
 
-=window/choose-anywhere= also lists windows on Spaces that aren't currently shown. Unlike =hs.window.allWindows=, a window filter tracks windows on other Spaces, but it omits minimized windows.
+=w/choose-anywhere= also lists windows on Spaces that aren't currently shown. Unlike =hs.window.allWindows=, a window filter tracks windows on other Spaces, but it omits minimized windows.
 
 #+begin_src fennel :tangle windows.fnl
 (local all-spaces-filter (: (hs.window.filter.new) :setCurrentSpace nil))
 
-(fn window/choose-anywhere []
-  (show-window-chooser
+(fn w/choose-anywhere []
+  (w/show-chooser!
    (all-spaces-filter:getWindows hs.window.filter.sortByFocusedLast)))
 #+end_src
 
@@ -1400,13 +1396,13 @@ The windows menu registers =1= through =9= when entered. Entries for monitors th
 #+begin_src fennel :tangle windows.fnl
 (var screen-number-canvases [])
 
-(fn window/hide-screen-numbers []
+(fn w/hide-screen-numbers! []
   (each [_ canvas (ipairs screen-number-canvases)]
     (canvas:delete))
   (set screen-number-canvases []))
 
-(fn window/show-screen-numbers []
-  (window/hide-screen-numbers)
+(fn w/show-screen-numbers! []
+  (w/hide-screen-numbers!)
   (let [screens (hs.screen.allScreens)]
     (when (> (# screens) 1)
       (each [i screen (ipairs screens)]
@@ -1427,10 +1423,10 @@ The windows menu registers =1= through =9= when entered. Entries for monitors th
           (canvas:show)
           (table.insert screen-number-canvases canvas))))))
 
-(fn window/to-screen [i]
+(fn w/to-screen [i]
   (let [screen (. (hs.screen.allScreens) i)]
     (when screen
-      (: (current) :moveToScreen screen true))))
+      (: (w/current) :moveToScreen screen true))))
 #+end_src
 
 ** Leader window bindings
@@ -1449,79 +1445,79 @@ For example:
 The helper names the window prefix and makes these binding paths relative to =w=.
 
 #+begin_src fennel :tangle config.fnl
-(windows-menu :h window/left-half "Left half")
-(windows-menu :j window/bottom-half "Bottom half")
-(windows-menu :k window/top-half "Top half")
-(windows-menu :l window/right-half "Right half")
-(windows-menu :c window/center "Center window")
-(windows-menu :z window/fullscreen "Maximize window")
+(w/menu :h w/left-half "Left half")
+(w/menu :j w/bottom-half "Bottom half")
+(w/menu :k w/top-half "Top half")
+(w/menu :l w/right-half "Right half")
+(w/menu :c w/center "Center window")
+(w/menu :z w/fullscreen "Maximize window")
 
-(windows-menu :m nil "Maximize window")
-(windows-menu :mh window/maximize-horizontal "Maximize horizontally")
-(windows-menu :mv window/maximize-vertical "Maximize vertically")
-(windows-menu :mm window/fullscreen "Maximize")
+(w/menu :m nil "Maximize window")
+(w/menu :mh w/maximize-horizontal "Maximize horizontally")
+(w/menu :mv w/maximize-vertical "Maximize vertically")
+(w/menu :mm w/fullscreen "Maximize")
 
-(windows-menu [:C-h] window/left "Focus left")
-(windows-menu [:C-j] window/down "Focus down")
-(windows-menu [:C-k] window/up "Focus up")
-(windows-menu [:C-l] window/right "Focus right")
+(w/menu [:C-h] w/left "Focus left")
+(w/menu [:C-j] w/down "Focus down")
+(w/menu [:C-k] w/up "Focus up")
+(w/menu [:C-l] w/right "Focus right")
 
-(windows-menu :H window/to-left-edge "Move to left edge")
-(windows-menu :J window/to-bottom-edge "Move to bottom edge")
-(windows-menu :K window/to-top-edge "Move to top edge")
-(windows-menu :L window/to-right-edge "Move to right edge")
+(w/menu :H w/to-left-edge "Move to left edge")
+(w/menu :J w/to-bottom-edge "Move to bottom edge")
+(w/menu :K w/to-top-edge "Move to top edge")
+(w/menu :L w/to-right-edge "Move to right edge")
 
-(windows-menu [:S-=] window/enlarge "Widen")
-(windows-menu :- window/shrink "Narrow")
+(w/menu [:S-=] w/enlarge "Widen")
+(w/menu :- w/shrink "Narrow")
 
-(windows-menu :w window/choose "Search windows")
-(windows-menu :W window/choose-anywhere "Search windows on all Spaces")
-(windows-menu [:C-w] window/jump "Jump to window")
+(w/menu :w w/choose "Search windows")
+(w/menu :W w/choose-anywhere "Search windows on all Spaces")
+(w/menu [:C-w] w/jump "Jump to window")
 #+end_src
 
 ** Module exports
 
 #+begin_src fennel :tangle windows.fnl
-{: window/center
- : window/fullscreen
- : window/maximize-horizontal
- : window/maximize-vertical
- : window/grid
- : window/left-half
- : window/right-half
- : window/top-half
- : window/bottom-half
- : window/to-left-edge
- : window/to-bottom-edge
- : window/to-top-edge
- : window/to-right-edge
- : window/left
- : window/right
- : window/up
- : window/down
- : window/enlarge
- : window/shrink
- : window/show-screen-numbers
- : window/hide-screen-numbers
- : window/to-screen
- : window/jump
- : window/choose
- : window/choose-anywhere}
+{: w/center
+ : w/fullscreen
+ : w/maximize-horizontal
+ : w/maximize-vertical
+ : w/grid
+ : w/left-half
+ : w/right-half
+ : w/top-half
+ : w/bottom-half
+ : w/to-left-edge
+ : w/to-bottom-edge
+ : w/to-top-edge
+ : w/to-right-edge
+ : w/left
+ : w/right
+ : w/up
+ : w/down
+ : w/enlarge
+ : w/shrink
+ : w/show-screen-numbers!
+ : w/hide-screen-numbers!
+ : w/to-screen
+ : w/jump
+ : w/choose
+ : w/choose-anywhere}
 #+end_src
 
-* Copying text
+* Clipboard "sound board": prepare predefined snippets for pasting
 :PROPERTIES:
 :VISIBILITY: folded
 :END:
 
-=leader c= holds commands that put text on the clipboard. =copy= replaces the clipboard contents and shows what was copied.
+=leader c= holds commands that put text on the clipboard. =c/copy!= replaces the clipboard contents and shows what was copied.
 
 #+begin_src fennel :tangle config.fnl
-(spacehammer :c nil "Copy")
+(spacehammer :c nil "Copy to clipboard")
 
-(fn copy [text]
+(fn c/copy! [text]
   (hs.pasteboard.setContents text)
-  (alert (.. "Copied " text)))
+  (n/alert! (.. "Copied " text)))
 #+end_src
 
 ** Emoticons
@@ -1531,7 +1527,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
 =S= copies the shrug with its backslashes and underscores escaped, for text that will be rendered as Markdown.
 
 #+begin_src fennel :tangle config.fnl
-(local emoticons-menu (spacehammer-prefix :ce "Emoticons"))
+(local c/emoticons-menu (spacehammer-prefix :ce "Emoticons"))
 
 (each [_ [key name text] (ipairs [[:s "Shrug" "¯\\_(ツ)_/¯"]
                                   [:S "Shrug (Markdown)" "¯\\\\\\_(ツ)\\_/¯"]
@@ -1540,7 +1536,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
                                   [:m "Muscles" "ᕙ(⇀‸↼‶)ᕗ"]
                                   [:h "Heyo" "(╭☞'ω')╭☞"]
                                   [:t "Thanks" "(´▽`ʃƪ)"]])]
-  (emoticons-menu key #(copy text) (.. name "  " text)))
+  (c/emoticons-menu key #(c/copy! text) (.. name "  " text)))
 #+end_src
 
 * Musical chairs
@@ -1769,7 +1765,7 @@ Keep this last in =config.fnl=.
 You're fresh and you know it. Let 'em know.
 
 #+begin_src fennel :tangle config.fnl
-(alert "hammer: spooned")
+(n/alert! "hammer: spooned")
 #+end_src
 
 * Appendix I: tangle and install
