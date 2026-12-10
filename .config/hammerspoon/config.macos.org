@@ -250,7 +250,7 @@ require("config")
 (fn n/alert! [text] (hs.alert.show text))
 
 (local logger (hs.logger.new :amb :debug))
-(fn n/log! [message] (logger:i message))
+(fn n/log! [message] (logger.i message))
 
 {: n/notify!
  : n/alert!
