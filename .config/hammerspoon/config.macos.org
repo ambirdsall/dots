@@ -46,7 +46,8 @@ Keep these imports first in =config.fnl=. Feature sections below contain the imp
         : w/to-screen
         : w/jump
         : w/choose
-        : w/choose-anywhere} (require :windows))
+        : w/choose-anywhere
+        : w/pull-into-current-space} (require :windows))
 #+end_src
 
 ** Global =dump=
@@ -1336,9 +1337,6 @@ These remain after the directional focus bindings to preserve =config.fnl= order
 =w/choose= lists windows in a chooser, most recently used first. The query is split on spaces, and each word must match the title or app name with its letters in order, e.g. =ff gh= matches a Firefox window titled "GitHub".
 
 #+begin_src fennel :tangle windows.fnl
-(var window-choices [])
-(var chooser-windows {})
-
 (fn w/fuzzy-pattern [word]
   (pick-values 1 (word:gsub "." #(.. (if (string.match $ "%w") $ (.. "%" $)) ".-"))))
 
@@ -1347,31 +1345,28 @@ These remain after the directional focus bindings to preserve =config.fnl= order
     (accumulate [matched true word (string.gmatch (query:lower) "%S+")]
       (and matched (not= nil (string.find text (w/fuzzy-pattern word)))))))
 
-(local window-chooser
-       (hs.chooser.new (fn [choice]
-                         (let [win (and choice (. chooser-windows choice.id))]
-                           (when win (win:focus))))))
-
-(window-chooser:queryChangedCallback
- (fn [query]
-   (window-chooser:choices
-    (icollect [_ choice (ipairs window-choices)]
-      (when (w/fuzzy-match? query (.. choice.text " " choice.subText))
-        choice)))))
-
-(fn w/show-chooser! [windows]
-  (set chooser-windows {})
-  (set window-choices
-       (icollect [_ win (ipairs windows)]
-         (let [app (win:application)]
-           (tset chooser-windows (win:id) win)
-           {:text (win:title)
-            :subText (app:name)
-            :image (hs.image.imageFromAppBundle (app:bundleID))
-            :id (win:id)})))
-  (window-chooser:query "")
-  (window-chooser:choices window-choices)
-  (window-chooser:show))
+(fn w/show-chooser! [windows ?action]
+  (let [action (or ?action #($:focus))
+        by-id (collect [_ win (ipairs windows)] (win:id) win)
+        choices (icollect [_ win (ipairs windows)]
+                  (let [app (win:application)]
+                    {:text (win:title)
+                     :subText (app:name)
+                     :image (hs.image.imageFromAppBundle (app:bundleID))
+                     :id (win:id)}))]
+    (var chooser nil)
+    (set chooser (hs.chooser.new (fn [choice]
+                                   (let [win (and choice (. by-id choice.id))]
+                                     (when win (action win)))
+                                   (hs.timer.doAfter 0 #(chooser:delete)))))
+    (chooser:queryChangedCallback
+     (fn [query]
+       (chooser:choices
+        (icollect [_ choice (ipairs choices)]
+          (when (w/fuzzy-match? query (.. choice.text " " choice.subText))
+            choice)))))
+    (chooser:choices choices)
+    (chooser:show)))
 
 (fn w/choose []
   (w/show-chooser! (w/jumpable)))
@@ -1385,6 +1380,51 @@ These remain after the directional focus bindings to preserve =config.fnl= order
 (fn w/choose-anywhere []
   (w/show-chooser!
    (all-spaces-filter:getWindows hs.window.filter.sortByFocusedLast)))
+#+end_src
+
+=w/pull-into-current-space= lists only windows on other Spaces, and moves the chosen one to the focused Space.
+
+=hs.spaces.moveWindowToSpace= no longer works on other apps' windows, and a minimized-then-restored window stays filed under its old Space. Instead, =w/drag-to-space!= focuses the window on its own Space, holds the mouse down on its title bar, and presses =ctrl+fn+←/→= back to the starting Space before releasing. This needs the Mission Control "Move left/right a space" shortcuts, and only works between Spaces on the same display.
+
+The grab point (75px in, 8px down) clears the window buttons. The delays are guesses: 0.15s for the slide to settle after =focusedSpace= changes, 0.25s between arrow presses, and 0.4s for the last slide before releasing.
+
+#+begin_src fennel :tangle windows.fnl
+(fn w/drag-to-space! [win here]
+  (let [there (. (hs.spaces.windowSpaces win) 1)
+        order (hs.spaces.spacesForScreen (win:screen))
+        from (hs.fnutils.indexOf order there)
+        to (hs.fnutils.indexOf order here)
+        types hs.eventtap.event.types
+        post #(: (hs.eventtap.event.newMouseEvent $1 $2) :post)
+        deadline (+ (hs.timer.secondsSinceEpoch) 2)]
+    (if (not (and from to))
+        (hs.alert.show "Can't pull a window from another display")
+        (let [steps (math.abs (- to from))
+              key (if (> to from) :right :left)
+              mouse (hs.mouse.absolutePosition)]
+          (win:focus)
+          (hs.timer.waitUntil
+           #(or (= (hs.spaces.focusedSpace) there) (> (hs.timer.secondsSinceEpoch) deadline))
+           #(when (= (hs.spaces.focusedSpace) there)
+              (hs.timer.doAfter
+               0.15 #(let [frame (win:frame)
+                           grab {:x (+ frame.x 75) :y (+ frame.y 8)}]
+                       (post types.leftMouseDown grab)
+                       (post types.leftMouseDragged grab)
+                       (for [i 1 steps]
+                         (hs.timer.doAfter (* (- i 1) 0.25) #(hs.eventtap.keyStroke [:ctrl :fn] key)))
+                       (hs.timer.doAfter (+ 0.4 (* 0.25 (- steps 1)))
+                                         #(do (post types.leftMouseUp grab)
+                                              (hs.mouse.absolutePosition mouse)
+                                              (win:focus))))))
+           0.02)))))
+
+(fn w/pull-into-current-space []
+  (let [here (hs.spaces.focusedSpace)]
+    (w/show-chooser!
+     (hs.fnutils.filter (all-spaces-filter:getWindows hs.window.filter.sortByFocusedLast)
+                        #(not (hs.fnutils.contains (or (hs.spaces.windowSpaces $) []) here)))
+     #(w/drag-to-space! $ here))))
 #+end_src
 
 ** Monitor numbers
@@ -1472,6 +1512,8 @@ The helper names the window prefix and makes these binding paths relative to =w=
 
 (w/menu :w w/choose "Search windows")
 (w/menu :W w/choose-anywhere "Search windows on all Spaces")
+(w/menu :y w/pull-into-current-space "Pull window into this Space")
+(spacehammer :Y w/pull-into-current-space "Pull window into this Space")
 (w/menu [:C-w] w/jump "Jump to window")
 #+end_src
 
@@ -1502,7 +1544,8 @@ The helper names the window prefix and makes these binding paths relative to =w=
  : w/to-screen
  : w/jump
  : w/choose
- : w/choose-anywhere}
+ : w/choose-anywhere
+ : w/pull-into-current-space}
 #+end_src
 
 * Clipboard "sound board": prepare predefined snippets for pasting
