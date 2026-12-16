@@ -913,7 +913,7 @@ Because the directory Emacs was launched from matters, do not use
 
 ** media
 #+begin_src fennel :tangle config.fnl
-(a/menu :S #(a/launch! :Spotify))
+(a/menu :S #(a/launch! :Spotify) "Spotify")
 #+end_src
 
 ** Background apps
