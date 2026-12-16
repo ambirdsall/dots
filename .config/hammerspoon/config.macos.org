@@ -69,14 +69,10 @@ Keep these imports first in =config.fnl=. Feature sections below contain the imp
 (set _G.dump dump)
 #+end_src
 
-** Local configuration and CLI
-Load computer-specific lua config if it exists, and install the CLI.
+** CLI
+Install the =hs= command-line tool. Machine-specific config loads at the end; see [[*Local configuration][Local configuration]].
 
 #+begin_src fennel :tangle config.fnl
-(let [localfile (.. hs.configdir "/init-local.lua")]
-  (and (hs.fs.attributes localfile)
-       (dofile localfile)))
-
 (hs.ipc.cliInstall)
 #+end_src
 
@@ -952,7 +948,7 @@ the standard windows it opens within 10 seconds, and refocus the previous window
                  0.05))))))
 #+end_src
 
-The =a/toggle-in-bg= macro takes an app name and expands to a toggle command. The command reads the bundle ID from =/Applications/NAME.app= once, when the config loads. The lookup cannot run at compile time because Fennel's macro sandbox hides =hs= and =io=. A missing app shows an alert at load, and its command does nothing.
+=a/toggle-in-bg= takes an app name and returns a toggle command. It reads the bundle ID from =/Applications/NAME.app= once, when it's called at load. The lookup can't run at compile time because Fennel's macro sandbox hides =hs= and =io=, so this is a plain function, which also lets the local config use it. A missing app shows an alert at load, and its command does nothing.
 
 #+begin_src fennel :tangle config.fnl
 (fn a/bundle-id [app-name]
@@ -961,9 +957,9 @@ The =a/toggle-in-bg= macro takes an app name and expands to a toggle command. Th
     (or (?. info :CFBundleIdentifier)
         (do (n/alert! (.. "No bundle ID for " app-name)) nil))))
 
-(macro a/toggle-in-bg [app-name]
-  `(let [bundle-id# (a/bundle-id ,app-name)]
-     #(when bundle-id# (a/toggle-bundle-in-bg! bundle-id#))))
+(fn a/toggle-in-bg [app-name]
+  (let [bundle-id (a/bundle-id app-name)]
+    #(when bundle-id (a/toggle-bundle-in-bg! bundle-id))))
 #+end_src
 
 *** TODO Make window closing opt-in
@@ -1579,7 +1575,11 @@ The helper names the window prefix and makes these binding paths relative to =w=
 ** Module exports
 
 #+begin_src fennel :tangle windows.fnl
-{: w/center
+{: w/current
+ : w/jumpable
+ : w/show-chooser!
+ : w/show-window-chooser!
+ : w/center
  : w/fullscreen
  : w/maximize-horizontal
  : w/maximize-vertical
@@ -1856,6 +1856,65 @@ setState('{{state}}', {{seconds}});
 ;; (bearclaw :p #(musical-chairs 3 25) "Toggle musical chairs")
 #+end_src
 
+* Local configuration
+:PROPERTIES:
+:VISIBILITY: folded
+:END:
+
+Private or machine-specific config goes in =local-config.fnl= or =local-config.lua= in the Hammerspoon config directory (=~/.hammerspoon=), outside these dotfiles. The first one found, in that order, loads after everything else, so it can add to or override any binding. The install block leaves it in place, and editing it reloads Hammerspoon like any other =.fnl= or =.lua= file there.
+
+The utilities are collected into a =spoon-forge= module: every export of the notifications, keybindings and windows modules, plus the helpers defined in this file. A Fennel local config gets them all in scope, with no imports. Its globals live in a copy of =_G=, so setting a global there doesn't leak into the rest of Hammerspoon:
+
+#+begin_src fennel :tangle no
+(bearclaw :t #(a/launch! "Calendar") "Calendar")
+(a/menu :z (a/toggle-in-bg "Some Private App") "Some Private App (toggle)")
+(w/menu :C w/center "Center window")
+#+end_src
+
+From Lua, most names aren't valid identifiers, so index the module: =local forge = require("spoon-forge"); forge["w/menu"]("C", forge["w/center"], "Center window")=.
+
+Macros can't travel in a runtime module, because Fennel expands them at compile time. Shared macros go in the =spoon-forge-macros= macro module instead, and any Fennel file imports them with =(import-macros {: some-macro} :spoon-forge-macros)=. Hammerspoon runs from =~/.hammerspoon=, which is on Fennel's default macro path. It's empty for now. Lua files can't use macros.
+
+#+begin_src fennel :tangle spoon-forge-macros.fnl
+;; Macros shared by config.fnl and local-config.fnl
+{}
+#+end_src
+
+A local config that fails to load shows an alert with the error's first line, and prints the full traceback to the console. Everything else keeps working.
+
+#+begin_src fennel :tangle config.fnl
+(let [api {: a/menu
+           : a/launch!
+           : a/goto-emacs
+           : a/goto-terminal
+           : a/standard-windows
+           : a/toggle-bundle-in-bg!
+           : a/bundle-id
+           : a/toggle-in-bg
+           : w/enter-menu
+           : w/menu
+           : c/copy!
+           : c/emoticons-menu
+           : musical-chairs
+           : dump}]
+  (each [_ module (ipairs [:notifications :keybindings :windows])]
+    (each [name value (pairs (require module))]
+      (tset api name value)))
+  (tset package.loaded :spoon-forge api)
+  (let [fennel (require :fennel)
+        env (collect [k v (pairs _G)] k v)
+        base (.. hs.configdir "/local-config")
+        path (hs.fnutils.find [(.. base ".fnl") (.. base ".lua")] hs.fs.attributes)]
+    (each [name value (pairs api)]
+      (tset env name value))
+    (when path
+      (let [load (if (path:match "%.fnl$") #(fennel.dofile $ {: env}) dofile)
+            (ok err) (xpcall load fennel.traceback path)]
+        (when (not ok)
+          (print err)
+          (n/alert! (.. "local-config failed: " (: (tostring err) :match "^[^\n]*"))))))))
+#+end_src
+
 * Startup notification
 :PROPERTIES:
 :VISIBILITY: folded
@@ -1896,9 +1955,10 @@ if pgrep -xq Hammerspoon; then
   fi
 fi
 
-# 2. overwrite ~/.hammerspoon; --delete drops files left over from the old config, if any
+# 2. overwrite ~/.hammerspoon; --delete drops files left over from the old config, if any,
+#    except a machine-specific local-config.{fnl,lua}
 mkdir -p "$target"
-rsync -a --delete "$src/" "$target/"
+rsync -a --delete --filter='P /local-config.*' "$src/" "$target/"
 
 # 3. relaunch (falls back to Launch Services if the hs CLI isn't on $PATH)
 if command -v hs >/dev/null 2>&1; then
