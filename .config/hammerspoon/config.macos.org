@@ -1623,23 +1623,88 @@ The helper names the window prefix and makes these binding paths relative to =w=
   (n/alert! (.. "Copied " text)))
 #+end_src
 
-** Emoticons
-
-=leader c e= copies an emoticon. The list started from the aliases in =~/.config/zsh/84-unicodes.zsh=. Each hint shows the emoticon beside its name.
-
-=S= copies the shrug with its backslashes and underscores escaped, for text that will be rendered as Markdown.
+=c/copy-menu= binds a list of =[key name text]= entries under a prefix. Each hint shows the text beside its name.
 
 #+begin_src fennel :tangle config.fnl
-(local c/emoticons-menu (spacehammer-prefix :ce "Emoticons"))
+(fn c/copy-menu [prefix description entries]
+  (let [menu (spacehammer-prefix prefix description)]
+    (each [_ [key name text] (ipairs entries)]
+      (menu key #(c/copy! text) (.. name "  " text)))
+    menu))
+#+end_src
 
-(each [_ [key name text] (ipairs [[:s "Shrug" "¯\\_(ツ)_/¯"]
-                                  [:S "Shrug (Markdown)" "¯\\\\\\_(ツ)\\_/¯"]
-                                  [:o "Oh well" "¯\\_( ˘͡ ˘̯)_/¯"]
-                                  [:f "Table flip" "(╯°□°）╯︵ ┻━┻"]
-                                  [:m "Muscles" "ᕙ(⇀‸↼‶)ᕗ"]
-                                  [:h "Heyo" "(╭☞'ω')╭☞"]
-                                  [:t "Thanks" "(´▽`ʃƪ)"]])]
-  (c/emoticons-menu key #(c/copy! text) (.. name "  " text)))
+** Emoticons
+
+=leader c E= copies an emoticon. The list started from the aliases in =~/.config/zsh/84-unicodes.zsh=.
+
+=S= copies the shrug with its backslashes and underscores escaped, for text that will be rendered as Markdown. Both shrugs are also on =leader c s= and =leader c S=.
+
+#+begin_src fennel :tangle config.fnl
+(local c/emoticons [[:s "Shrug" "¯\\_(ツ)_/¯"]
+                    [:S "Shrug (Markdown)" "¯\\\\\\_(ツ)\\_/¯"]
+                    [:o "Oh well" "¯\\_( ˘͡ ˘̯)_/¯"]
+                    [:f "Table flip" "(╯°□°）╯︵ ┻━┻"]
+                    [:m "Muscles" "ᕙ(⇀‸↼‶)ᕗ"]
+                    [:h "Heyo" "(╭☞'ω')╭☞"]
+                    [:t "Thanks" "(´▽`ʃƪ)"]
+                    [:u "Table unflip" "┬─┬ノ( º _ ºノ)"]
+                    [:d "Disapproval" "ಠ_ಠ"]
+                    [:l "Lenny" "( ͡° ͜ʖ ͡°)"]
+                    [:c "Cool" "(⌐■_■)"]
+                    [:y "Yay" "\\(^o^)/"]
+                    [:M "Magic" "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧"]
+                    [:g "Gimme" "(つ◕_◕)つ"]
+                    [:b "Bear" "ʕ•ᴥ•ʔ"]])
+(local c/emoticons-menu (c/copy-menu :cE "Emoticons" c/emoticons))
+(c/copy-menu :c nil [(. c/emoticons 1) (. c/emoticons 2)])
+#+end_src
+
+** Emojis
+
+=leader c e= copies a commonly used emoji.
+
+#+begin_src fennel :tangle config.fnl
+(c/copy-menu :ce "Emojis"
+             [[:t "Thumbs up" "👍"]
+              [:l "Laughing" "😂"]
+              [:h "Heart" "❤️"]
+              [:p "Please / thanks" "🙏"]
+              [:s "Smile" "😊"]
+              [:c "Celebrate" "🎉"]
+              [:f "Fire" "🔥"]
+              [:e "Eyes" "👀"]
+              [:w "Whew" "😅"]
+              [:k "Thinking" "🤔"]
+              [:y "Check" "✅"]
+              [:r "Raised hands" "🙌"]
+              [:C "Crying" "😭"]
+              [:H "Hundred" "💯"]
+              [:a "Applause" "👏"]
+              [:R "Rocket" "🚀"]
+              [:g "Grimace" "😬"]
+              [:S "Salute" "🫡"]
+              [:u "Shrug" "🤷"]
+              [:W "Wave" "👋"]])
+#+end_src
+
+** Unicode
+
+=leader c u= copies a character that isn't on a standard keyboard.
+
+#+begin_src fennel :tangle config.fnl
+(c/copy-menu :cu "Unicode"
+             [[:m "Em dash" "—"]
+              [:n "En dash" "–"]
+              [:a "Almost equal" "≈"]
+              [:N "Not equal" "≠"]
+              [:i "Infinity" "∞"]
+              [:o "Degree" "°"]
+              [:l "Lambda" "λ"]
+              [:d "Delta" "Δ"]
+              [:r "Right arrow" "→"]
+              [:p "Plus-minus" "±"]
+              [:x "Times" "×"]
+              [:e "Ellipsis" "…"]])
 #+end_src
 
 * Musical chairs
@@ -1896,6 +1961,7 @@ A local config that fails to load shows an alert with the error's first line, an
            : w/enter-menu
            : w/menu
            : c/copy!
+           : c/copy-menu
            : c/emoticons-menu
            : musical-chairs
            : dump}]
