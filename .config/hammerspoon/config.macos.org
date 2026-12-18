@@ -826,6 +826,7 @@ TODO make some kind of Fennel REPL.
 #+begin_src fennel :tangle config.fnl
 (local a/menu (spacehammer-prefix :a "Apps"))
 (fn a/launch! [app-name] (hs.application.launchOrFocus app-name))
+(fn a/menu-app [key app-name ?label] (a/menu key #(a/launch! app-name) (or ?label app-name)))
 #+end_src
 
 ** Browsers
@@ -833,7 +834,7 @@ n.b. Shift is required for Chrome so that =(bearclaw :c)= can center a window.
 
 #+begin_src fennel :tangle config.fnl
 (BEARCLAW :c #(a/launch! "Google Chrome") "Chrome")
-(a/menu :c #(a/launch! "Google Chrome") "Chrome")
+(a/menu-app :c "Google Chrome" "Chrome")
 #+end_src
 
 #+begin_src fennel :tangle (or "no" "config.fnl")
@@ -846,7 +847,7 @@ n.b. Shift is required for Chrome so that =(bearclaw :c)= can center a window.
 ** Slack
 #+begin_src fennel :tangle config.fnl
 (bearclaw :s #(a/launch! :Slack) "Slack")
-(a/menu :s #(a/launch! :Slack) "Slack")
+(a/menu-app :s :Slack)
 #+end_src
 
 ** Emacsen
@@ -868,7 +869,7 @@ Because the directory Emacs was launched from matters, do not use
 ** Messages
 #+begin_src fennel :tangle config.fnl
 (BEARCLAW :m #(a/launch! :Messages) "Messages")
-(a/menu :m #(a/launch! :Messages) "Messages")
+(a/menu-app :m :Messages)
 #+end_src
 
 ** Terminal
@@ -908,12 +909,12 @@ Because the directory Emacs was launched from matters, do not use
 ** Zoom
 #+begin_src fennel :tangle config.fnl
 (puppy-paw :z #(a/launch! :zoom.us) "Zoom")
-(a/menu :z #(a/launch! :zoom.us) "Zoom")
+(a/menu-app :z :zoom.us "Zoom")
 #+end_src
 
 ** media
 #+begin_src fennel :tangle config.fnl
-(a/menu :S #(a/launch! :Spotify) "Spotify")
+(a/menu-app :S :Spotify)
 #+end_src
 
 ** Background apps
@@ -1885,6 +1886,7 @@ A local config that fails to load shows an alert with the error's first line, an
 #+begin_src fennel :tangle config.fnl
 (let [api {: a/menu
            : a/launch!
+           : a/menu-app
            : a/goto-emacs
            : a/goto-terminal
            : a/standard-windows
