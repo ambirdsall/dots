@@ -1,9 +1,10 @@
 #+title: Spoon Forge
+#+property: header-args:fennel :tangle config.fnl
 
 * Framework
 The framework internals must be evaluated before everything else, but they're interesting primarily as reference, and won't get the ongoing process of revisiting and revision that the user-specific configuration will; thus, they live in [[*Appendix 3: Framework internals][Appendix 3]] and are pulled up front here at "compile time", when this gets tangled.
 
-#+begin_src fennel :tangle config.fnl :noweb yes
+#+begin_src fennel :noweb yes
 <<framework>>
 #+end_src
 
@@ -13,7 +14,7 @@ The framework internals must be evaluated before everything else, but they're in
 
 Bind those keys, make that user env, ye spoonsmith.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (BEARCLAW :r hs.reload "Reload configuration")
 (spacehammer :r hs.reload "Reload configuration")
 
@@ -27,7 +28,7 @@ Bind those keys, make that user env, ye spoonsmith.
 :VISIBILITY: folded
 :END:
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (local a/menu (spacehammer-prefix :a "Apps"))
 (fn a/launch! [app-name] (hs.application.launchOrFocus app-name))
 (fn a/menu-app [key app-name ?label] (a/menu key #(a/launch! app-name) (or ?label app-name)))
@@ -36,7 +37,7 @@ Bind those keys, make that user env, ye spoonsmith.
 ** Browsers
 n.b. Shift is required for Chrome so that =(bearclaw :c)= can center a window.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (BEARCLAW :c #(a/launch! "Google Chrome") "Chrome")
 (a/menu-app :c "Google Chrome" "Chrome")
 #+end_src
@@ -49,7 +50,7 @@ n.b. Shift is required for Chrome so that =(bearclaw :c)= can center a window.
 #+end_src
 
 ** Slack
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (bearclaw :s #(a/launch! :Slack) "Slack")
 (a/menu-app :s :Slack)
 #+end_src
@@ -58,7 +59,7 @@ n.b. Shift is required for Chrome so that =(bearclaw :c)= can center a window.
 Because the directory Emacs was launched from matters, do not use
 =(hs.application.launchOrFocus "Emacs")=.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (fn a/goto-emacs []
   (let [emacs (hs.application.get :Emacs)
         emacs-ng (hs.application.get :emacs)]
@@ -71,14 +72,14 @@ Because the directory Emacs was launched from matters, do not use
 #+end_src
 
 ** Messages
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (BEARCLAW :m #(a/launch! :Messages) "Messages")
 (a/menu-app :m :Messages)
 #+end_src
 
 ** Terminal
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (local a/goto-terminal #(a/launch! :Ghostty))
 
 (spacehammer [:return] a/goto-terminal "Terminal")
@@ -111,13 +112,13 @@ Because the directory Emacs was launched from matters, do not use
 #+end_src
 
 ** Zoom
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (puppy-paw :z #(a/launch! :zoom.us) "Zoom")
 (a/menu-app :z :zoom.us "Zoom")
 #+end_src
 
 ** media
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (a/menu-app :S :Spotify)
 #+end_src
 
@@ -126,7 +127,7 @@ Because the directory Emacs was launched from matters, do not use
 
 Apps are launched by bundle ID because =open -a NAME= can exit 0 without launching anything, while =open -b= works.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (var bg-launch-waiter nil)
 
 (fn a/standard-windows [bundle-id]
@@ -155,7 +156,7 @@ the standard windows it opens within 10 seconds, and refocus the previous window
 
 =a/toggle-in-bg= takes an app name and returns a toggle command. It reads the bundle ID from =/Applications/NAME.app= once, when it's called at load. The lookup can't run at compile time because Fennel's macro sandbox hides =hs= and =io=, so this is a plain function, which also lets the local config use it. A missing app shows an alert at load, and its command does nothing.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (fn a/bundle-id [app-name]
   "Bundle ID of /Applications/APP-NAME.app, or nil after an alert."
   (let [info (hs.application.infoForBundlePath (.. "/Applications/" app-name ".app"))]
@@ -178,7 +179,7 @@ For example, =(a/toggle-in-bg "Wispr Flow" {:close-windows? true})= would pass t
 *** Wispr Flow
 Closing the main window leaves Wispr Flow running in the menu bar with its status pill.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (a/menu :w (a/toggle-in-bg "Wispr Flow") "Wispr Flow (toggle)")
 #+end_src
 
@@ -188,7 +189,7 @@ Closing the main window leaves Wispr Flow running in the menu bar with its statu
 :END:
 
 This is, by some margin, the most frequently-used submenu I use:
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (fn w/enter-menu []
   (w/show-screen-numbers!)
   (each [i (ipairs (hs.screen.allScreens))]
@@ -238,12 +239,12 @@ functions.
     (hs.grid.show)))
 #+end_src
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (bearclaw :g w/grid "Show window grid")
 (w/menu :g w/grid "Resize by grid")
 #+end_src
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (puppy-paw "." w/enlarge "Widen current window")
 (puppy-paw "," w/shrink "Narrow current window")
 (bearclaw "." w/enlarge "Widen current window")
@@ -295,7 +296,7 @@ h :: bottom-right corner -> top of screen
 (fn w/center [] (: (w/current) :centerOnScreen))
 #+end_src
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (bearclaw :c w/center "Center window")
 #+end_src
 
@@ -319,7 +320,7 @@ Maximizing along one axis leaves the other axis's position and size unchanged.
                          (set window.h screen.h))))
 #+end_src
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (bearclaw :m w/fullscreen "Maximize window")
 #+end_src
 
@@ -375,7 +376,7 @@ Moving to an edge keeps the window's size and its position along the other axis.
                          (set window.x (+ screen.x (- screen.w window.w))))))
 #+end_src
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (bearclaw :h w/left-half "Place in left half")
 (bearclaw :j w/bottom-half "Place in bottom half")
 (bearclaw :k w/top-half "Place in top half")
@@ -481,7 +482,7 @@ but stay on screen."
 (local w/shrink (w/width-stepper -1))
 #+end_src
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (puppy-paw :h w/left "Focus left")
 (puppy-paw :left w/left "Focus left")
 (puppy-paw :j w/down "Focus down")
@@ -505,7 +506,7 @@ but stay on screen."
 
 These remain after the directional focus bindings to preserve =config.fnl= order.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (bearclaw :left w/to-left-edge "Move to left edge")
 (bearclaw :down w/to-bottom-edge "Move to bottom edge")
 (bearclaw :up w/to-top-edge "Move to top edge")
@@ -744,7 +745,7 @@ For example:
 
 The helper names the window prefix and makes these binding paths relative to =w=.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (w/menu :h w/left-half "Left half")
 (w/menu :j w/bottom-half "Bottom half")
 (w/menu :k w/top-half "Top half")
@@ -819,7 +820,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
 
 =leader c= holds commands that put text on the clipboard. =c/copy!= replaces the clipboard contents and shows what was copied.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (spacehammer :c nil "Copy to clipboard")
 
 (fn c/copy! [text]
@@ -829,7 +830,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
 
 =c/copy-menu= binds a list of =[key name text]= entries under a prefix. Each hint shows the text beside its name.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (fn c/copy-menu [prefix description entries]
   (let [menu (spacehammer-prefix prefix description)]
     (each [_ [key name text] (ipairs entries)]
@@ -843,7 +844,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
 
 =S= copies the shrug with its backslashes and underscores escaped, for text that will be rendered as Markdown. Both shrugs are also on =leader c s= and =leader c S=.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (local c/emoticons [[:s "Shrug" "¯\\_(ツ)_/¯"]
                     [:S "Shrug (Markdown)" "¯\\\\\\_(ツ)\\_/¯"]
                     [:o "Oh well" "¯\\_( ˘͡ ˘̯)_/¯"]
@@ -867,7 +868,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
 
 =leader c e= copies a commonly used emoji.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (c/copy-menu :ce "Emojis"
              [[:t "Thumbs up" "👍"]
               [:l "Laughing" "😂"]
@@ -895,7 +896,7 @@ The helper names the window prefix and makes these binding paths relative to =w=
 
 =leader c u= copies a character that isn't on a standard keyboard.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (c/copy-menu :cu "Unicode"
              [[:m "Em dash" "—"]
               [:n "En dash" "–"]
@@ -1049,7 +1050,7 @@ setState('{{state}}', {{seconds}});
 </script>
 #+end_src
 
-#+begin_src fennel :tangle config.fnl :noweb yes
+#+begin_src fennel :noweb yes
 (local chairs-html "
 <<chairs-html>>")
 
@@ -1152,7 +1153,7 @@ Macros can't travel in a runtime module, because Fennel expands them at compile 
 
 A local config that fails to load shows an alert with the error's first line, and prints the full traceback to the console. Everything else keeps working.
 
-#+begin_src fennel :tangle config.fnl :noweb yes
+#+begin_src fennel :noweb yes
 <<framework-tail>>
 #+end_src
 
@@ -1166,7 +1167,7 @@ Keep this last in =config.fnl=.
 
 You're fresh and you know it. Let 'em know.
 
-#+begin_src fennel :tangle config.fnl
+#+begin_src fennel
 (n/alert! "hammer: spooned")
 #+end_src
 
@@ -1211,10 +1212,10 @@ fi
 
 * Appendix 2: TODO 2 Furious
 ** TODO if there be no need for lazy loading, there be no need for separate output files
-*** =config.fnl= should be defined at the top of the org file as the default tangle target for fennel blocks, so the common case (targeting main config file without noweb ordering shenanigans) requires no tangle arg. This is the only immediate TODO here. 
-*** as implied above: assume no need for lazy loading unless I decide to measure AND measurements show otherwise
-**** "need for lazy loading" should be determined by measuring hammerspoon load times with and without laziness, then comparing each to basic load-time UX standards (while minding the fact that hammerspoon loads vastly less frequently than e.g. a web page, with a corresponding deemphasis of the amortized effect of sub-one-second "minor lag" load times vs multi-second "actual pain in the ass" load times)
-**** IFF there is need, it should be implemented with some kind of autoload macro, whether at the tangling level, the fennel def level, or a combination. Ergonomics is king.
+As implied above: assume no need for lazy loading unless I decide to measure AND measurements show otherwise
+
+*** "need for lazy loading" should be determined by measuring hammerspoon load times with and without laziness, then comparing each to basic load-time UX standards (while minding the fact that hammerspoon loads vastly less frequently than e.g. a web page, with a corresponding deemphasis of the amortized effect of sub-one-second "minor lag" load times vs multi-second "actual pain in the ass" load times)
+*** IFF there is need, it should be implemented with some kind of autoload macro, whether at the tangling level, the fennel def level, or a combination. Ergonomics is king.
 
 * Appendix 3: Framework internals
 :PROPERTIES:
